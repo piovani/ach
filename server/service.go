@@ -384,22 +384,22 @@ func (s *service) ReverseFile(fileID string, effectiveEntryDate time.Time) (*ach
 	}
 
 	// Clone the file to avoid modifying the original in the repository
-	var buf bytes.Buffer
-	if err := ach.NewWriter(&buf).Write(f); err != nil {
+	cloned, err := cloneFile(f)
+	if err != nil {
 		return nil, fmt.Errorf("cloning file for reversal: %w", err)
 	}
-	r := ach.NewReader(&buf)
-	r.SetValidation(f.GetValidation())
-	cloned, err := r.Read()
-	if err != nil {
-		return nil, fmt.Errorf("reading cloned file: %w", err)
+	if err := cloned.Create(); err != nil {
+		return nil, fmt.Errorf("building file for reversal: %w", err)
+	}
+	if err := cloned.Validate(); err != nil {
+		return nil, fmt.Errorf("validating file for reversal: %w", err)
 	}
 
 	if err := cloned.Reversal(effectiveEntryDate); err != nil {
 		return nil, err
 	}
 	cloned.ID = base.ID() // new ID for reversed file
-	return &cloned, nil
+	return cloned, nil
 }
 
 // cloneFile creates a deep copy of the file via JSON serialization.

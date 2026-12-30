@@ -1704,6 +1704,29 @@ func TestFiles__reverseFileEndpoint(t *testing.T) {
 	require.NotEmpty(t, resp.File.Batches)
 	bh := resp.File.Batches[0].GetHeader()
 	require.Equal(t, "REVERSAL", bh.CompanyEntryDescription)
+
+	fileID, err := svc.CreateFile(mockFileHeader())
+	require.NoError(t, err)
+	_, err = svc.CreateBatch(fileID, mockBatchWEB(t))
+	require.NoError(t, err)
+
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest("POST", fmt.Sprintf("/files/%s/reverse", fileID), nil)
+	req.Header.Set("Origin", "https://moov.io")
+	req.Header.Set("X-Request-Id", "22222")
+
+	router.ServeHTTP(w, req)
+	w.Flush()
+
+	require.Equal(t, http.StatusOK, w.Code)
+
+	resp = reverseFileResponse{}
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
+	require.NotEqual(t, fileID, resp.ID)
+	require.NotNil(t, resp.File)
+	require.Len(t, resp.File.Batches, 1)
+	require.Equal(t, "REVERSAL", resp.File.Batches[0].GetHeader().CompanyEntryDescription)
+	require.Equal(t, 1, resp.File.Control.BatchCount)
 }
 
 func TestFiles__reverseFileEndpointWithDate(t *testing.T) {
